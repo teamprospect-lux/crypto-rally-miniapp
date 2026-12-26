@@ -8726,3 +8726,857 @@ button,input,select,textarea,a{touch-action:manipulation}
  if(typeof prevCel==='function'){window.crCelebrate=function(){var now=Date.now();if(now-lastCel<5000)return;lastCel=now;return prevCel.apply(this,arguments)}}
 }catch(e){}})();
 </script>
+<!-- LUX-ROSTERFIX (STAGED 2026-12-26, quarantine only, NOT shipped)
+     The roster fix Matthew flagged on the 2026-12-26 live call: the
+     coins being added to Bot 5 were supposed to be in the tap game
+     too. In the live v114 file the tap roster (LUX-V107-ROSTER) holds
+     14 coins; POL, VEE, SOL, LINK and BNB existed only in the market
+     snapshot list (or nowhere), never as tap coins. The three layers
+     appended below add them as tap-panel layer coins, in the exact
+     pattern the v107 layer uses for its own layer coins and the
+     staged v113 roster layers used for these same coins (tap rows in
+     #hp99Panel, per-layer You-heat with the v105/v106/v107 math,
+     DexScreener contract price reads, XHR heat reports on the v107
+     route, restore from the player's own reports). NOT included:
+     the v113 Heat Mode package (owner gate, crowd counter, race
+     rows) - that is a separate pending go-live decision - and the
+     20th roster slot, which is held open (see REPORT.md). Nothing
+     above this comment is changed: this block is append-only. -->
+<script>
+/* LUX-ROSTERFIX-POLVEE (staged) - POL + VEE tap rows; code is the
+   v113-polvee layer's tap section, verbatim except the guarded
+   renderHM() call and this header/handle. See REPORT.md. */
+(function () {
+  "use strict";
+  try {
+    function $(i) { return document.getElementById(i); }
+    function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function ssGet(k, d) { try { var v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+
+    /* Same PUBLIC Supabase values the v99/v104/v105/v106/v107/v113 layers use. */
+    var SB_URL = "https://scsertluijfwysthevjf.supabase.co";
+    var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjc2VydGx1aWpmd3lzdGhldmpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzI2NTUsImV4cCI6MjExMTU0ODY1NX0.-XcVBeIKQU6i-JDA5d9nbGMIbVRPwPi0T7FxZa249Zs";
+
+    /* ---------- (1) POL + VEE: tap rows, heat, prices ---------- */
+    var COINS = [
+      { sym: "POL", name: "Polygon", color: "#a06bff", glyph: "P", glyphBg: "#8247e5",
+        contract: "0x455e53CBB86018Ac2B8092FdCd39d8444aFFC3F6", chain: null,
+        sub: "Polygon's coin · real price via DexScreener" },
+      { sym: "VEE", name: "VEE", color: "#2ee6c8", glyph: "V", glyphBg: "#0e7a6d",
+        contract: "0x0CAAdd427A6Feb5B5Fc1137eB05aA7Ddd9c08ce9", chain: "arbitrum",
+        sub: "Zeeverse's coin (Arbitrum) · price via DexScreener — the source Bot 5 cross-checks" }
+    ];
+    function coinOf(sym) { for (var i = 0; i < COINS.length; i++) if (COINS[i].sym === sym) return COINS[i]; return null; }
+    function cdPV(h) { return h > 90 ? 2.380952 : (h > 50 ? 1.666667 : (h > 10 ? 1.111111 : 0.166667)); }
+    function clampRoundPV(h) { return Math.round(Math.max(0, Math.min(100, +h || 0)) * 10) / 10; }
+    function fmt1(x) { return (Math.round(Math.max(0, Math.min(100, +x || 0)) * 10) / 10).toFixed(1); }
+    function fmtPricePV(x) {
+      var p = +x;
+      if (!(p > 0) || !isFinite(p)) return "—";
+      var dec = p >= 0.01 ? 6 : Math.min(12, Math.ceil(-Math.log10(p)) + 3);
+      var s = p.toFixed(dec);
+      if (s.indexOf(".") >= 0) {
+        while (s.length - s.indexOf(".") - 1 > 4 && s.charAt(s.length - 1) === "0") s = s.slice(0, -1);
+      }
+      return "$" + s;
+    }
+
+    var heatPV = { POL: 0, VEE: 0 };
+    var evPV = [];
+    var marketPV = {};
+    var overallPV = {};
+    function tapPV(sym) {
+      if (!coinOf(sym)) return;
+      evPV.push({ coin: sym, t: Date.now() / 1000, w: 1 });
+      var row = rowsPV[sym];
+      if (row) {
+        row.classList.add("hp106flash");
+        setTimeout(function () { row.classList.remove("hp106flash"); }, 450);
+      }
+    }
+    function tickPV() {
+      var now = Date.now() / 1000;
+      evPV = evPV.filter(function (e) { return now - e.t <= 65; });
+      var bf = (window.crBtcBrake && window.crBtcBrake.on) ? 1.5 : 1;
+      COINS.forEach(function (c) {
+        var s = 0, any = false;
+        for (var i = 0; i < evPV.length; i++) {
+          if (evPV[i].coin !== c.sym) continue;
+          any = true;
+          if (now - evPV[i].t <= 60) s += evPV[i].w;
+        }
+        var x = Math.min(100, (s / 60) * 36);     // rate x 6 x N(6), the v91/v105 scale
+        if (x < 3 && any) x = 3;                  // ember floor, same rule
+        var cur = heatPV[c.sym];
+        heatPV[c.sym] = x > cur ? Math.min(x, cur + 2) : Math.max(x, cur - cdPV(cur) * bf);
+      });
+      renderPV();
+    }
+    setInterval(tickPV, 10000);
+
+    /* prices: DexScreener, deepest-liquidity pair (chain-filtered
+       where the coin's source is chain-specific — VEE: Arbitrum
+       only, Bot 5's dex_price_vee method; POL: deepest pair in
+       the response for its contract). Fail-soft: keep last good. */
+    var DEX_URL = "https://api.dexscreener.com/latest/dex/tokens/";
+    function fetchMarketPV() {
+      COINS.forEach(function (c) {
+        fetch(DEX_URL + c.contract).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (!d || !d.pairs || !d.pairs.length) return;
+          var best = null;
+          for (var i = 0; i < d.pairs.length; i++) {
+            var pr = d.pairs[i];
+            if (!pr) continue;
+            if (c.chain && pr.chainId !== c.chain) continue;
+            var px = parseFloat(pr.priceUsd);
+            if (!(px > 0)) continue;
+            var liq = pr.liquidity && typeof pr.liquidity.usd === "number" ? pr.liquidity.usd : 0;
+            if (!best || liq > best.liq) best = { liq: liq, px: px };
+          }
+          if (best) { marketPV[c.sym] = best.px; renderPV(); }
+        }).catch(function () {});
+      });
+    }
+    setTimeout(fetchMarketPV, 2200);
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      fetchMarketPV();
+    }, 60000);
+
+    /* heat reporting (XHR, the v107 route) + overall + restore */
+    function reporterIdPV() {
+      var s = ssGet("cr_session", null);
+      if (s && s.user && s.user.id) return "u-" + s.user.id;
+      var d = lsGet("cr_heat_device", null);
+      if (!d || typeof d !== "string") {
+        d = "d-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36);
+        lsSet("cr_heat_device", d);
+      }
+      return d;
+    }
+    function bearerPV() {
+      var s = ssGet("cr_session", null);
+      return (s && s.access_token) ? s.access_token : SB_KEY;
+    }
+    var reportingPV = false;
+    function reportPV() {
+      if (reportingPV) return;
+      reportingPV = true;
+      var rep = reporterIdPV();
+      var body = COINS.map(function (c) {
+        return { reporter: rep, coin: c.sym, heat: clampRoundPV(heatPV[c.sym]) };
+      });
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", SB_URL + "/rest/v1/cr_heat_reports", true);
+        xhr.setRequestHeader("apikey", SB_KEY);
+        xhr.setRequestHeader("Authorization", "Bearer " + bearerPV());
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Prefer", "resolution=merge-duplicates,return=minimal");
+        xhr.onreadystatechange = function () { if (xhr.readyState === 4) reportingPV = false; };
+        xhr.onerror = function () { reportingPV = false; };
+        xhr.send(JSON.stringify(body));
+      } catch (e) { reportingPV = false; }
+    }
+    function fetchOverallPV() {
+      fetch(SB_URL + "/rest/v1/rpc/cr_heat_overall", {
+        method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + bearerPV(), "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.length) return;
+        d.forEach(function (row) {
+          if (row && (row.coin === "POL" || row.coin === "VEE")) overallPV[row.coin] = { sum: +row.heat_sum || 0, reporters: +row.reporters || 0 };
+        });
+        renderPV();
+      }).catch(function () {});
+    }
+    function loopPV() {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      var tv = $("tapView"), hv = $("heatView");
+      var playing = (tv && !tv.hidden) || (hv && !hv.hidden);
+      if (!playing) return;
+      reportPV();
+      fetchOverallPV();
+    }
+    setTimeout(loopPV, 4000);
+    setInterval(loopPV, 10000);
+    var restoredForPV = null;
+    function restorePV() {
+      if (restoredForPV) return;
+      var s = ssGet("cr_session", null);
+      if (!s || !s.user || !s.user.id) return;
+      restoredForPV = s.user.id;
+      var url = SB_URL + "/rest/v1/cr_heat_reports?reporter=eq." + encodeURIComponent("u-" + s.user.id) + "&select=coin,heat,updated_at";
+      fetch(url, { headers: { "apikey": SB_KEY, "Authorization": "Bearer " + (s.access_token || SB_KEY) } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          if (!rows || !rows.length) return;
+          var decay = (window.crHeatRestore && window.crHeatRestore.decay) || function (h, secs) {
+            var t = secs;
+            while (t >= 10 && h > 0) { h = Math.max(0, h - cdPV(h)); t -= 10; }
+            if (t > 0 && h > 0) h = Math.max(0, h - cdPV(h) * (t / 10));
+            return h;
+          };
+          var now = Date.now();
+          rows.forEach(function (row) {
+            if (row.coin !== "POL" && row.coin !== "VEE") return;
+            var t0 = Date.parse(row.updated_at);
+            if (isNaN(t0)) return;
+            var el = (now - t0) / 1000;
+            if (el < 0) el = 0;
+            if (el > 1800) return;
+            var h = decay(Math.max(0, Math.min(100, +row.heat || 0)), el);
+            if (h > heatPV[row.coin]) heatPV[row.coin] = Math.round(h * 10) / 10;
+          });
+          renderPV();
+        })
+        .catch(function () {});
+    }
+    restorePV();
+    var rivPV = setInterval(restorePV, 1500);
+    setTimeout(function () { clearInterval(rivPV); }, 30000);
+
+    /* tap rows — v107's row pattern, inserted before the panel foot */
+    var rowsPV = {}, builtPV = false;
+    function buildPV() {
+      if (builtPV) return true;
+      var panel = $("hp99Panel"), foot = $("hp99Foot");
+      if (!panel || !foot) return false;
+      if (!$("hp99-BTC")) return false; /* v107's rows exist first */
+      COINS.forEach(function (c) {
+        var row = document.createElement("div"); row.className = "hp99row"; row.id = "hp99-" + c.sym;
+        var top = document.createElement("div"); top.className = "hp99top";
+        var left = document.createElement("span"); left.className = "hp107l";
+        var gl = document.createElement("span");
+        gl.className = "hp107glyph"; gl.style.background = c.glyphBg;
+        gl.textContent = c.glyph;
+        left.appendChild(gl);
+        var nm = document.createElement("span"); nm.className = "hp99nm"; nm.textContent = c.name;
+        nm.style.color = c.color;
+        left.appendChild(nm);
+        var tag = document.createElement("span");
+        tag.className = "hp106tag"; tag.style.display = "none";
+        var pr = document.createElement("span"); pr.className = "hp99pr"; pr.textContent = "—";
+        top.appendChild(left); top.appendChild(tag); top.appendChild(pr);
+        row.appendChild(top);
+        var sub = document.createElement("div"); sub.className = "hp107sub"; sub.textContent = c.sub;
+        row.appendChild(sub);
+        [["You", "you"], ["All", "all"]].forEach(function (pair) {
+          var br = document.createElement("div"); br.className = "hp99br";
+          var lab = document.createElement("span"); lab.className = "hp99lab"; lab.textContent = pair[0];
+          var bar = document.createElement("div"); bar.className = "hp99bar" + (pair[1] === "all" ? " hp99all" : "");
+          var fill = document.createElement("i"); bar.appendChild(fill);
+          var val = document.createElement("span"); val.className = "hp99val"; val.textContent = pair[1] === "all" ? "—" : "0.0%";
+          br.appendChild(lab); br.appendChild(bar); br.appendChild(val); row.appendChild(br);
+          if (pair[1] === "you") { row._youFill = fill; row._youVal = val; }
+          else { row._allFill = fill; row._allVal = val; }
+        });
+        row._pr = pr;
+        row.addEventListener("click", function () { tapPV(c.sym); });
+        rowsPV[c.sym] = row;
+        panel.insertBefore(row, foot);
+      });
+      builtPV = true;
+      renderPV();
+      return true;
+    }
+    if (!buildPV()) {
+      var btPV = setInterval(function () { if (buildPV()) clearInterval(btPV); }, 500);
+      setTimeout(function () { clearInterval(btPV); }, 30000);
+    }
+    function renderPV() {
+      if (!builtPV) return;
+      COINS.forEach(function (c) {
+        var row = rowsPV[c.sym]; if (!row) return;
+        row._pr.textContent = typeof marketPV[c.sym] === "number" ? fmtPricePV(marketPV[c.sym]) : "—";
+        var own = Math.max(0, Math.min(100, heatPV[c.sym]));
+        row._youFill.style.background = c.color;
+        row._youFill.style.width = own + "%";
+        row._youVal.textContent = (Math.round(own * 10) / 10).toFixed(1) + "%";
+        var ov = overallPV[c.sym];
+        if (ov) {
+          var v = Math.max(0, Math.min(100, ov.sum));
+          row._allFill.style.width = v + "%";
+          row._allVal.textContent = (Math.round(v * 10) / 10).toFixed(1) + "%";
+        } else {
+          row._allFill.style.width = "0%";
+          row._allVal.textContent = "—";
+        }
+      });
+      if (typeof renderHM === "function") renderHM(); /* roster-fix: no Heat Mode section in this build */
+    }
+    setInterval(renderPV, 500);
+    window.crRosterPV = {
+      version: "roster-fix-polvee",
+      coins: function () { return COINS.map(function (c) { return c.sym; }); },
+      heat: function (sym) { return heatPV[sym] || 0; },
+      price: function (sym) { return typeof marketPV[sym] === "number" ? marketPV[sym] : null; },
+      tap: tapPV,
+      tick: tickPV
+    };
+  } catch (e) { try { console.error("rosterPV", e); } catch (_) {} }
+})();
+</script>
+
+<script>
+/* LUX-ROSTERFIX-SOLLINK (staged) - SOL + LINK tap rows; code is the
+   v113-final20 layer's tap section with the XRP/ATOM entries
+   removed (not in the final roster), the guarded renderHM()
+   call, and this header/handle. See REPORT.md. */
+(function () {
+  "use strict";
+  try {
+    function $(i) { return document.getElementById(i); }
+    function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function ssGet(k, d) { try { var v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+
+    /* Same PUBLIC Supabase values the v99/v104/v105/v106/v107/v113 layers use. */
+    var SB_URL = "https://scsertluijfwysthevjf.supabase.co";
+    var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjc2VydGx1aWpmd3lzdGhldmpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzI2NTUsImV4cCI6MjExMTU0ODY1NX0.-XcVBeIKQU6i-JDA5d9nbGMIbVRPwPi0T7FxZa249Zs";
+
+    /* ---------- SOL + LINK: tap rows, heat, prices ---------- */
+    var COINS = [
+      { sym: "SOL", name: "Solana", color: "#14f195", glyph: "S", glyphBg: "#9945ff",
+        contract: "So11111111111111111111111111111111111111112", chain: "solana",
+        sub: "Solana's coin · real price via DexScreener" },
+      { sym: "LINK", name: "Chainlink", color: "#6f9dff", glyph: "L", glyphBg: "#2a5ada",
+        contract: "0x514910771AF9Ca656af840dff83E8264EcF986CA", chain: "ethereum",
+        sub: "Chainlink's coin · real price via DexScreener" },
+    ];
+    var SYMS = COINS.map(function (c) { return c.sym; });
+    function coinOf(sym) { for (var i = 0; i < COINS.length; i++) if (COINS[i].sym === sym) return COINS[i]; return null; }
+    function cdX4(h) { return h > 90 ? 2.380952 : (h > 50 ? 1.666667 : (h > 10 ? 1.111111 : 0.166667)); }
+    function clampRoundX4(h) { return Math.round(Math.max(0, Math.min(100, +h || 0)) * 10) / 10; }
+    function fmt1(x) { return (Math.round(Math.max(0, Math.min(100, +x || 0)) * 10) / 10).toFixed(1); }
+    function fmtPriceX4(x) {
+      var p = +x;
+      if (!(p > 0) || !isFinite(p)) return "—";
+      var dec = p >= 0.01 ? 6 : Math.min(12, Math.ceil(-Math.log10(p)) + 3);
+      var s = p.toFixed(dec);
+      if (s.indexOf(".") >= 0) {
+        while (s.length - s.indexOf(".") - 1 > 4 && s.charAt(s.length - 1) === "0") s = s.slice(0, -1);
+      }
+      return "$" + s;
+    }
+
+    var heatX4 = { SOL: 0, LINK: 0 };
+    var evX4 = [];
+    var marketX4 = {};
+    var overallX4 = {};
+    function tapX4(sym) {
+      if (!coinOf(sym)) return;
+      evX4.push({ coin: sym, t: Date.now() / 1000, w: 1 });
+      var row = rowsX4[sym];
+      if (row) {
+        row.classList.add("hp106flash");
+        setTimeout(function () { row.classList.remove("hp106flash"); }, 450);
+      }
+    }
+    function tickX4() {
+      var now = Date.now() / 1000;
+      evX4 = evX4.filter(function (e) { return now - e.t <= 65; });
+      var bf = (window.crBtcBrake && window.crBtcBrake.on) ? 1.5 : 1;
+      COINS.forEach(function (c) {
+        var s = 0, any = false;
+        for (var i = 0; i < evX4.length; i++) {
+          if (evX4[i].coin !== c.sym) continue;
+          any = true;
+          if (now - evX4[i].t <= 60) s += evX4[i].w;
+        }
+        var x = Math.min(100, (s / 60) * 36);     // rate x 6 x N(6), the v91/v105 scale
+        if (x < 3 && any) x = 3;                  // ember floor, same rule
+        var cur = heatX4[c.sym];
+        heatX4[c.sym] = x > cur ? Math.min(x, cur + 2) : Math.max(x, cur - cdX4(cur) * bf);
+      });
+      renderX4();
+    }
+    setInterval(tickX4, 10000);
+
+    /* prices: DexScreener token lookup, deepest-liquidity pair
+       on the coin's own chain (the chain filter is what keeps
+       the same-address cross-chain noise and the search-page
+       imposters out — the method verified at build for each
+       coin, see the header). Fail-soft: keep last good. */
+    var DEX_URL = "https://api.dexscreener.com/latest/dex/tokens/";
+    function fetchMarketX4() {
+      COINS.forEach(function (c) {
+        fetch(DEX_URL + c.contract).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (!d || !d.pairs || !d.pairs.length) return;
+          var best = null;
+          for (var i = 0; i < d.pairs.length; i++) {
+            var pr = d.pairs[i];
+            if (!pr) continue;
+            if (c.chain && pr.chainId !== c.chain) continue;
+            var px = parseFloat(pr.priceUsd);
+            if (!(px > 0)) continue;
+            var liq = pr.liquidity && typeof pr.liquidity.usd === "number" ? pr.liquidity.usd : 0;
+            if (!best || liq > best.liq) best = { liq: liq, px: px };
+          }
+          if (best) { marketX4[c.sym] = best.px; renderX4(); }
+        }).catch(function () {});
+      });
+    }
+    setTimeout(fetchMarketX4, 2200);
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      fetchMarketX4();
+    }, 60000);
+
+    /* heat reporting (XHR, the v107 route) + overall + restore */
+    function reporterIdX4() {
+      var s = ssGet("cr_session", null);
+      if (s && s.user && s.user.id) return "u-" + s.user.id;
+      var d = lsGet("cr_heat_device", null);
+      if (!d || typeof d !== "string") {
+        d = "d-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36);
+        lsSet("cr_heat_device", d);
+      }
+      return d;
+    }
+    function bearerX4() {
+      var s = ssGet("cr_session", null);
+      return (s && s.access_token) ? s.access_token : SB_KEY;
+    }
+    var reportingX4 = false;
+    function reportX4() {
+      if (reportingX4) return;
+      reportingX4 = true;
+      var rep = reporterIdX4();
+      var body = COINS.map(function (c) {
+        return { reporter: rep, coin: c.sym, heat: clampRoundX4(heatX4[c.sym]) };
+      });
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", SB_URL + "/rest/v1/cr_heat_reports", true);
+        xhr.setRequestHeader("apikey", SB_KEY);
+        xhr.setRequestHeader("Authorization", "Bearer " + bearerX4());
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Prefer", "resolution=merge-duplicates,return=minimal");
+        xhr.onreadystatechange = function () { if (xhr.readyState === 4) reportingX4 = false; };
+        xhr.onerror = function () { reportingX4 = false; };
+        xhr.send(JSON.stringify(body));
+      } catch (e) { reportingX4 = false; }
+    }
+    function fetchOverallX4() {
+      fetch(SB_URL + "/rest/v1/rpc/cr_heat_overall", {
+        method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + bearerX4(), "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.length) return;
+        d.forEach(function (row) {
+          if (row && SYMS.indexOf(row.coin) >= 0) overallX4[row.coin] = { sum: +row.heat_sum || 0, reporters: +row.reporters || 0 };
+        });
+        renderX4();
+      }).catch(function () {});
+    }
+    function loopX4() {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      var tv = $("tapView"), hv = $("heatView");
+      var playing = (tv && !tv.hidden) || (hv && !hv.hidden);
+      if (!playing) return;
+      reportX4();
+      fetchOverallX4();
+    }
+    setTimeout(loopX4, 4000);
+    setInterval(loopX4, 10000);
+    var restoredForX4 = null;
+    function restoreX4() {
+      if (restoredForX4) return;
+      var s = ssGet("cr_session", null);
+      if (!s || !s.user || !s.user.id) return;
+      restoredForX4 = s.user.id;
+      var url = SB_URL + "/rest/v1/cr_heat_reports?reporter=eq." + encodeURIComponent("u-" + s.user.id) + "&select=coin,heat,updated_at";
+      fetch(url, { headers: { "apikey": SB_KEY, "Authorization": "Bearer " + (s.access_token || SB_KEY) } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          if (!rows || !rows.length) return;
+          var decay = (window.crHeatRestore && window.crHeatRestore.decay) || function (h, secs) {
+            var t = secs;
+            while (t >= 10 && h > 0) { h = Math.max(0, h - cdX4(h)); t -= 10; }
+            if (t > 0 && h > 0) h = Math.max(0, h - cdX4(h) * (t / 10));
+            return h;
+          };
+          var now = Date.now();
+          rows.forEach(function (row) {
+            if (SYMS.indexOf(row.coin) < 0) return;
+            var t0 = Date.parse(row.updated_at);
+            if (isNaN(t0)) return;
+            var el = (now - t0) / 1000;
+            if (el < 0) el = 0;
+            if (el > 1800) return;
+            var h = decay(Math.max(0, Math.min(100, +row.heat || 0)), el);
+            if (h > heatX4[row.coin]) heatX4[row.coin] = Math.round(h * 10) / 10;
+          });
+          renderX4();
+        })
+        .catch(function () {});
+    }
+    restoreX4();
+    var rivX4 = setInterval(restoreX4, 1500);
+    setTimeout(function () { clearInterval(rivX4); }, 30000);
+
+    /* tap rows — v107's row pattern, inserted before the panel foot */
+    var rowsX4 = {}, builtX4 = false;
+    function buildX4() {
+      if (builtX4) return true;
+      var panel = $("hp99Panel"), foot = $("hp99Foot");
+      if (!panel || !foot) return false;
+      if (!$("hp99-POL")) return false; /* the POL/VEE layer's rows exist first */
+      COINS.forEach(function (c) {
+        var row = document.createElement("div"); row.className = "hp99row"; row.id = "hp99-" + c.sym;
+        var top = document.createElement("div"); top.className = "hp99top";
+        var left = document.createElement("span"); left.className = "hp107l";
+        var gl = document.createElement("span");
+        gl.className = "hp107glyph"; gl.style.background = c.glyphBg;
+        gl.textContent = c.glyph;
+        left.appendChild(gl);
+        var nm = document.createElement("span"); nm.className = "hp99nm"; nm.textContent = c.name;
+        nm.style.color = c.color;
+        left.appendChild(nm);
+        var tag = document.createElement("span");
+        tag.className = "hp106tag"; tag.style.display = "none";
+        var pr = document.createElement("span"); pr.className = "hp99pr"; pr.textContent = "—";
+        top.appendChild(left); top.appendChild(tag); top.appendChild(pr);
+        row.appendChild(top);
+        var sub = document.createElement("div"); sub.className = "hp107sub"; sub.textContent = c.sub;
+        row.appendChild(sub);
+        [["You", "you"], ["All", "all"]].forEach(function (pair) {
+          var br = document.createElement("div"); br.className = "hp99br";
+          var lab = document.createElement("span"); lab.className = "hp99lab"; lab.textContent = pair[0];
+          var bar = document.createElement("div"); bar.className = "hp99bar" + (pair[1] === "all" ? " hp99all" : "");
+          var fill = document.createElement("i"); bar.appendChild(fill);
+          var val = document.createElement("span"); val.className = "hp99val"; val.textContent = pair[1] === "all" ? "—" : "0.0%";
+          br.appendChild(lab); br.appendChild(bar); br.appendChild(val); row.appendChild(br);
+          if (pair[1] === "you") { row._youFill = fill; row._youVal = val; }
+          else { row._allFill = fill; row._allVal = val; }
+        });
+        row._pr = pr;
+        row.addEventListener("click", function () { tapX4(c.sym); });
+        rowsX4[c.sym] = row;
+        panel.insertBefore(row, foot);
+      });
+      builtX4 = true;
+      renderX4();
+      return true;
+    }
+    if (!buildX4()) {
+      var btX4 = setInterval(function () { if (buildX4()) clearInterval(btX4); }, 500);
+      setTimeout(function () { clearInterval(btX4); }, 30000);
+    }
+    function renderX4() {
+      if (!builtX4) return;
+      COINS.forEach(function (c) {
+        var row = rowsX4[c.sym]; if (!row) return;
+        row._pr.textContent = typeof marketX4[c.sym] === "number" ? fmtPriceX4(marketX4[c.sym]) : "—";
+        var own = Math.max(0, Math.min(100, heatX4[c.sym]));
+        row._youFill.style.background = c.color;
+        row._youFill.style.width = own + "%";
+        row._youVal.textContent = (Math.round(own * 10) / 10).toFixed(1) + "%";
+        var ov = overallX4[c.sym];
+        if (ov) {
+          var v = Math.max(0, Math.min(100, ov.sum));
+          row._allFill.style.width = v + "%";
+          row._allVal.textContent = (Math.round(v * 10) / 10).toFixed(1) + "%";
+        } else {
+          row._allFill.style.width = "0%";
+          row._allVal.textContent = "—";
+        }
+      });
+      if (typeof renderHM === "function") renderHM(); /* roster-fix: no Heat Mode section in this build */
+    }
+    setInterval(renderX4, 500);
+    window.crRosterSL = {
+      version: "roster-fix-sollink",
+      coins: function () { return COINS.map(function (c) { return c.sym; }); },
+      heat: function (sym) { return heatX4[sym] || 0; },
+      price: function (sym) { return typeof marketX4[sym] === "number" ? marketX4[sym] : null; },
+      tap: tapX4,
+      tick: tickX4
+    };
+  } catch (e) { try { console.error("rosterSL", e); } catch (_) {} }
+})();
+</script>
+
+<script>
+/* LUX-ROSTERFIX-BNB (staged) - BNB tap row; code is the
+   v113-bnbspcx layer's tap section with the swap section and
+   the held slot-20 coin entry removed, the guarded renderHM()
+   call, and this header/handle. See REPORT.md. */
+(function () {
+  "use strict";
+  try {
+    function $(i) { return document.getElementById(i); }
+    function lsGet(k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+    function ssGet(k, d) { try { var v = sessionStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } }
+
+    /* Same PUBLIC Supabase values the v99/v104/v105/v106/v107/v113 layers use. */
+    var SB_URL = "https://scsertluijfwysthevjf.supabase.co";
+    var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNjc2VydGx1aWpmd3lzdGhldmpmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NzI2NTUsImV4cCI6MjExMTU0ODY1NX0.-XcVBeIKQU6i-JDA5d9nbGMIbVRPwPi0T7FxZa249Zs";
+
+    /* ---------- BNB: tap rows, heat, prices ---------- */
+    var COINS = [
+      { sym: "BNB", name: "BNB", color: "#f3ba2f", glyph: "B", glyphBg: "#c99400",
+        contract: "0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c", chain: "bsc",
+        sub: "BNB Chain's coin · real price via DexScreener" },
+    ];
+    var SYMS = COINS.map(function (c) { return c.sym; });
+    var REMOVED = ["XRP", "ATOM"];
+    function coinOf(sym) { for (var i = 0; i < COINS.length; i++) if (COINS[i].sym === sym) return COINS[i]; return null; }
+    function cdB5(h) { return h > 90 ? 2.380952 : (h > 50 ? 1.666667 : (h > 10 ? 1.111111 : 0.166667)); }
+    function clampRoundB5(h) { return Math.round(Math.max(0, Math.min(100, +h || 0)) * 10) / 10; }
+    function fmt1(x) { return (Math.round(Math.max(0, Math.min(100, +x || 0)) * 10) / 10).toFixed(1); }
+    function fmtPriceB5(x) {
+      var p = +x;
+      if (!(p > 0) || !isFinite(p)) return "—";
+      var dec = p >= 0.01 ? 6 : Math.min(12, Math.ceil(-Math.log10(p)) + 3);
+      var s = p.toFixed(dec);
+      if (s.indexOf(".") >= 0) {
+        while (s.length - s.indexOf(".") - 1 > 4 && s.charAt(s.length - 1) === "0") s = s.slice(0, -1);
+      }
+      return "$" + s;
+    }
+
+
+    var heatB5 = { BNB: 0 };
+    var evB5 = [];
+    var marketB5 = {};
+    var overallB5 = {};
+    function tapB5(sym) {
+      if (!coinOf(sym)) return;
+      evB5.push({ coin: sym, t: Date.now() / 1000, w: 1 });
+      var row = rowsB5[sym];
+      if (row) {
+        row.classList.add("hp106flash");
+        setTimeout(function () { row.classList.remove("hp106flash"); }, 450);
+      }
+    }
+    function tickB5() {
+      var now = Date.now() / 1000;
+      evB5 = evB5.filter(function (e) { return now - e.t <= 65; });
+      var bf = (window.crBtcBrake && window.crBtcBrake.on) ? 1.5 : 1;
+      COINS.forEach(function (c) {
+        var s = 0, any = false;
+        for (var i = 0; i < evB5.length; i++) {
+          if (evB5[i].coin !== c.sym) continue;
+          any = true;
+          if (now - evB5[i].t <= 60) s += evB5[i].w;
+        }
+        var x = Math.min(100, (s / 60) * 36);     // rate x 6 x N(6), the v91/v105 scale
+        if (x < 3 && any) x = 3;                  // ember floor, same rule
+        var cur = heatB5[c.sym];
+        heatB5[c.sym] = x > cur ? Math.min(x, cur + 2) : Math.max(x, cur - cdB5(cur) * bf);
+      });
+      renderB5();
+    }
+    setInterval(tickB5, 10000);
+
+    /* prices: DexScreener token lookup, deepest-liquidity pair
+       on the coin's own chain (BNB Chain for both — the chain
+       filter is what keeps the same-address cross-chain noise
+       and the search-page imposters out). Fail-soft: keep
+       last good. */
+    var DEX_URL = "https://api.dexscreener.com/latest/dex/tokens/";
+    function fetchMarketB5() {
+      COINS.forEach(function (c) {
+        fetch(DEX_URL + c.contract).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+          if (!d || !d.pairs || !d.pairs.length) return;
+          var best = null;
+          for (var i = 0; i < d.pairs.length; i++) {
+            var pr = d.pairs[i];
+            if (!pr) continue;
+            if (c.chain && pr.chainId !== c.chain) continue;
+            var px = parseFloat(pr.priceUsd);
+            if (!(px > 0)) continue;
+            var liq = pr.liquidity && typeof pr.liquidity.usd === "number" ? pr.liquidity.usd : 0;
+            if (!best || liq > best.liq) best = { liq: liq, px: px };
+          }
+          if (best) { marketB5[c.sym] = best.px; renderB5(); }
+        }).catch(function () {});
+      });
+    }
+    setTimeout(fetchMarketB5, 2200);
+    setInterval(function () {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      fetchMarketB5();
+    }, 60000);
+
+    /* heat reporting (XHR, the v107 route) + overall + restore */
+    function reporterIdB5() {
+      var s = ssGet("cr_session", null);
+      if (s && s.user && s.user.id) return "u-" + s.user.id;
+      var d = lsGet("cr_heat_device", null);
+      if (!d || typeof d !== "string") {
+        d = "d-" + Date.now().toString(36) + "-" + Math.floor(Math.random() * 1e9).toString(36);
+        lsSet("cr_heat_device", d);
+      }
+      return d;
+    }
+    function bearerB5() {
+      var s = ssGet("cr_session", null);
+      return (s && s.access_token) ? s.access_token : SB_KEY;
+    }
+    var reportingB5 = false;
+    function reportB5() {
+      if (reportingB5) return;
+      reportingB5 = true;
+      var rep = reporterIdB5();
+      var body = COINS.map(function (c) {
+        return { reporter: rep, coin: c.sym, heat: clampRoundB5(heatB5[c.sym]) };
+      });
+      try {
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", SB_URL + "/rest/v1/cr_heat_reports", true);
+        xhr.setRequestHeader("apikey", SB_KEY);
+        xhr.setRequestHeader("Authorization", "Bearer " + bearerB5());
+        xhr.setRequestHeader("Content-Type", "application/json");
+        xhr.setRequestHeader("Prefer", "resolution=merge-duplicates,return=minimal");
+        xhr.onreadystatechange = function () { if (xhr.readyState === 4) reportingB5 = false; };
+        xhr.onerror = function () { reportingB5 = false; };
+        xhr.send(JSON.stringify(body));
+      } catch (e) { reportingB5 = false; }
+    }
+    function fetchOverallB5() {
+      fetch(SB_URL + "/rest/v1/rpc/cr_heat_overall", {
+        method: "POST",
+        headers: { "apikey": SB_KEY, "Authorization": "Bearer " + bearerB5(), "Content-Type": "application/json" },
+        body: "{}"
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.length) return;
+        d.forEach(function (row) {
+          if (row && SYMS.indexOf(row.coin) >= 0) overallB5[row.coin] = { sum: +row.heat_sum || 0, reporters: +row.reporters || 0 };
+        });
+        renderB5();
+      }).catch(function () {});
+    }
+    function loopB5() {
+      if (typeof document !== "undefined" && document.visibilityState && document.visibilityState !== "visible") return;
+      var tv = $("tapView"), hv = $("heatView");
+      var playing = (tv && !tv.hidden) || (hv && !hv.hidden);
+      if (!playing) return;
+      reportB5();
+      fetchOverallB5();
+    }
+    setTimeout(loopB5, 4000);
+    setInterval(loopB5, 10000);
+    var restoredForB5 = null;
+    function restoreB5() {
+      if (restoredForB5) return;
+      var s = ssGet("cr_session", null);
+      if (!s || !s.user || !s.user.id) return;
+      restoredForB5 = s.user.id;
+      var url = SB_URL + "/rest/v1/cr_heat_reports?reporter=eq." + encodeURIComponent("u-" + s.user.id) + "&select=coin,heat,updated_at";
+      fetch(url, { headers: { "apikey": SB_KEY, "Authorization": "Bearer " + (s.access_token || SB_KEY) } })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          if (!rows || !rows.length) return;
+          var decay = (window.crHeatRestore && window.crHeatRestore.decay) || function (h, secs) {
+            var t = secs;
+            while (t >= 10 && h > 0) { h = Math.max(0, h - cdB5(h)); t -= 10; }
+            if (t > 0 && h > 0) h = Math.max(0, h - cdB5(h) * (t / 10));
+            return h;
+          };
+          var now = Date.now();
+          rows.forEach(function (row) {
+            if (SYMS.indexOf(row.coin) < 0) return;
+            var t0 = Date.parse(row.updated_at);
+            if (isNaN(t0)) return;
+            var el = (now - t0) / 1000;
+            if (el < 0) el = 0;
+            if (el > 1800) return;
+            var h = decay(Math.max(0, Math.min(100, +row.heat || 0)), el);
+            if (h > heatB5[row.coin]) heatB5[row.coin] = Math.round(h * 10) / 10;
+          });
+          renderB5();
+        })
+        .catch(function () {});
+    }
+    restoreB5();
+    var rivB5 = setInterval(restoreB5, 1500);
+    setTimeout(function () { clearInterval(rivB5); }, 30000);
+
+    /* tap rows — v107's row pattern, inserted before the panel foot */
+    var rowsB5 = {}, builtB5 = false;
+    function buildB5() {
+      if (builtB5) return true;
+      var panel = $("hp99Panel"), foot = $("hp99Foot");
+      if (!panel || !foot) return false;
+      if (!$("hp99-POL")) return false; /* the POL/VEE layer's rows exist first */
+      COINS.forEach(function (c) {
+        var row = document.createElement("div"); row.className = "hp99row"; row.id = "hp99-" + c.sym;
+        var top = document.createElement("div"); top.className = "hp99top";
+        var left = document.createElement("span"); left.className = "hp107l";
+        var gl = document.createElement("span");
+        gl.className = "hp107glyph"; gl.style.background = c.glyphBg;
+        gl.textContent = c.glyph;
+        left.appendChild(gl);
+        var nm = document.createElement("span"); nm.className = "hp99nm"; nm.textContent = c.name;
+        nm.style.color = c.color;
+        left.appendChild(nm);
+        var tag = document.createElement("span");
+        tag.className = "hp106tag"; tag.style.display = "none";
+        var pr = document.createElement("span"); pr.className = "hp99pr"; pr.textContent = "—";
+        top.appendChild(left); top.appendChild(tag); top.appendChild(pr);
+        row.appendChild(top);
+        var sub = document.createElement("div"); sub.className = "hp107sub"; sub.textContent = c.sub;
+        row.appendChild(sub);
+        [["You", "you"], ["All", "all"]].forEach(function (pair) {
+          var br = document.createElement("div"); br.className = "hp99br";
+          var lab = document.createElement("span"); lab.className = "hp99lab"; lab.textContent = pair[0];
+          var bar = document.createElement("div"); bar.className = "hp99bar" + (pair[1] === "all" ? " hp99all" : "");
+          var fill = document.createElement("i"); bar.appendChild(fill);
+          var val = document.createElement("span"); val.className = "hp99val"; val.textContent = pair[1] === "all" ? "—" : "0.0%";
+          br.appendChild(lab); br.appendChild(bar); br.appendChild(val); row.appendChild(br);
+          if (pair[1] === "you") { row._youFill = fill; row._youVal = val; }
+          else { row._allFill = fill; row._allVal = val; }
+        });
+        row._pr = pr;
+        row.addEventListener("click", function () { tapB5(c.sym); });
+        rowsB5[c.sym] = row;
+        panel.insertBefore(row, foot);
+      });
+      builtB5 = true;
+      renderB5();
+      return true;
+    }
+    if (!buildB5()) {
+      var btB5 = setInterval(function () { if (buildB5()) clearInterval(btB5); }, 500);
+      setTimeout(function () { clearInterval(btB5); }, 30000);
+    }
+    function renderB5() {
+      if (!builtB5) return;
+      COINS.forEach(function (c) {
+        var row = rowsB5[c.sym]; if (!row) return;
+        row._pr.textContent = typeof marketB5[c.sym] === "number" ? fmtPriceB5(marketB5[c.sym]) : "—";
+        var own = Math.max(0, Math.min(100, heatB5[c.sym]));
+        row._youFill.style.background = c.color;
+        row._youFill.style.width = own + "%";
+        row._youVal.textContent = (Math.round(own * 10) / 10).toFixed(1) + "%";
+        var ov = overallB5[c.sym];
+        if (ov) {
+          var v = Math.max(0, Math.min(100, ov.sum));
+          row._allFill.style.width = v + "%";
+          row._allVal.textContent = (Math.round(v * 10) / 10).toFixed(1) + "%";
+        } else {
+          row._allFill.style.width = "0%";
+          row._allVal.textContent = "—";
+        }
+      });
+      if (typeof renderHM === "function") renderHM(); /* roster-fix: no Heat Mode section in this build */
+    }
+    setInterval(renderB5, 500);
+    window.crRosterBNB = {
+      version: "roster-fix-bnb",
+      coins: function () { return COINS.map(function (c) { return c.sym; }); },
+      heat: function (sym) { return heatB5[sym] || 0; },
+      price: function (sym) { return typeof marketB5[sym] === "number" ? marketB5[sym] : null; },
+      tap: tapB5,
+      tick: tickB5
+    };
+  } catch (e) { try { console.error("rosterBNB", e); } catch (_) {} }
+})();
+</script>

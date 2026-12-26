@@ -478,6 +478,57 @@ input[type=number]:focus,#alPx:focus,#svTxt:focus{outline:none;border-color:var(
 @keyframes tpgb{to{transform:scale(1.18)}}
 @media (prefers-reduced-motion:reduce){#tpGold{animation:none}}
 </style>
+<style>
+/* ===== v114 STAGED: whole-game graphics upgrade. Visual only — no gameplay, economy or layout-structure changes.
+   Performance rules: animations use transform/opacity only; the starfield is a static CSS dot layer whose
+   opacity breathes (no per-frame JS, no canvas). Reduced-motion turns the breathing off. ===== */
+@keyframes v114tw{from{opacity:.30}to{opacity:.62}}
+body{background:
+ radial-gradient(720px 430px at 88% -60px,rgba(255,63,180,.13),transparent 62%),
+ radial-gradient(920px 540px at 50% -130px,#252c72,transparent 72%),
+ radial-gradient(780px 500px at 6% 108%,rgba(34,230,255,.10),transparent 62%),
+ radial-gradient(620px 420px at 96% 112%,rgba(255,216,74,.07),transparent 62%),
+ var(--bg)}
+body::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.45;animation:v114tw 6s ease-in-out infinite alternate;background-image:
+ radial-gradient(1.6px 1.6px at 11% 18%,rgba(255,255,255,.95),transparent 62%),
+ radial-gradient(1.2px 1.2px at 27% 64%,rgba(255,255,255,.7),transparent 62%),
+ radial-gradient(1.4px 1.4px at 43% 9%,rgba(190,240,255,.9),transparent 62%),
+ radial-gradient(1.1px 1.1px at 58% 38%,rgba(255,255,255,.65),transparent 62%),
+ radial-gradient(1.7px 1.7px at 71% 14%,rgba(255,246,200,.9),transparent 62%),
+ radial-gradient(1.2px 1.2px at 84% 47%,rgba(255,255,255,.7),transparent 62%),
+ radial-gradient(1.5px 1.5px at 93% 26%,rgba(255,255,255,.85),transparent 62%),
+ radial-gradient(1.1px 1.1px at 5% 52%,rgba(255,255,255,.6),transparent 62%),
+ radial-gradient(1.3px 1.3px at 19% 86%,rgba(190,240,255,.75),transparent 62%),
+ radial-gradient(1.2px 1.2px at 36% 78%,rgba(255,255,255,.65),transparent 62%),
+ radial-gradient(1.6px 1.6px at 52% 92%,rgba(255,255,255,.8),transparent 62%),
+ radial-gradient(1.1px 1.1px at 66% 71%,rgba(255,255,255,.6),transparent 62%),
+ radial-gradient(1.4px 1.4px at 79% 88%,rgba(255,246,200,.75),transparent 62%),
+ radial-gradient(1.2px 1.2px at 90% 68%,rgba(255,255,255,.65),transparent 62%),
+ radial-gradient(1px 1px at 48% 55%,rgba(255,255,255,.55),transparent 62%),
+ radial-gradient(1px 1px at 31% 33%,rgba(255,255,255,.5),transparent 62%)}
+.card{background:linear-gradient(165deg,rgba(30,38,82,.94),rgba(12,17,42,.96));border-radius:18px;box-shadow:0 12px 30px rgba(2,4,16,.5),inset 0 1px 0 rgba(255,255,255,.07)}
+.card:hover{box-shadow:0 14px 34px rgba(2,4,16,.55),0 0 20px rgba(34,230,255,.14),inset 0 1px 0 rgba(255,255,255,.07)}
+.nfc,.pslot{background:linear-gradient(165deg,rgba(30,38,82,.92),rgba(13,18,44,.95));box-shadow:0 8px 22px rgba(2,4,16,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+button{background:linear-gradient(165deg,#202a56,#141a38);box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 4px 14px rgba(2,4,16,.35)}
+button:not(:disabled):hover{transform:translateY(-1px)}
+button:not(:disabled):active{transform:scale(.96)}
+.total{text-shadow:0 0 26px rgba(34,230,255,.30)}
+.px{text-shadow:0 0 18px rgba(234,240,255,.20)}
+.sym{text-shadow:0 0 14px rgba(255,216,74,.25)}
+.up{text-shadow:0 0 9px rgba(68,255,136,.35)}
+.down{text-shadow:0 0 9px rgba(255,68,102,.35)}
+.coin{background:linear-gradient(160deg,#1c2450,#11172f);box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 6px 16px rgba(2,4,16,.35)}
+.coin:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.06),0 8px 20px rgba(2,4,16,.45),0 0 14px rgba(34,230,255,.18)}
+.mlist button.srow{background:linear-gradient(90deg,rgba(28,36,82,.75),rgba(15,20,46,.75))}
+.mlist button:not(:disabled):hover,.ub:not(:disabled):hover{background:linear-gradient(165deg,#232c5c,#171f42)}
+.bar{box-shadow:inset 0 2px 6px rgba(0,0,0,.55)}
+#prRank{display:inline-block;-webkit-text-fill-color:var(--gold);padding:5px 16px 6px;border:1.5px solid var(--gold);border-radius:999px;background:linear-gradient(120deg,rgba(255,216,74,.22),rgba(255,216,74,.05));box-shadow:0 0 18px rgba(255,216,74,.35),inset 0 1px 0 rgba(255,255,255,.25);color:var(--gold);letter-spacing:.03em}
+#prFill{background:linear-gradient(90deg,var(--cyan),#7af0ff,var(--gold));box-shadow:0 0 10px rgba(34,230,255,.55)}
+#prRankFill{height:100%;background:linear-gradient(90deg,#b8860b,var(--gold),#fff0a8);box-shadow:0 0 10px rgba(255,216,74,.6);transition:width .8s ease}
+.chip{background:linear-gradient(165deg,rgba(30,38,82,.85),rgba(15,20,46,.85))}
+canvas{box-shadow:inset 0 0 0 1px rgba(38,48,94,.8),0 0 22px rgba(34,230,255,.08)}
+@media (prefers-reduced-motion:reduce){body::after{animation:none}}
+</style>
 </head>
 <body>
 <canvas id="fx"></canvas>
@@ -861,7 +912,7 @@ input[type=number]:focus,#alPx:focus,#svTxt:focus{outline:none;border-color:var(
   <div id="prView" class="view" hidden>
     <button id="prBack">Back to menu</button>
     <section class="card"><div class="stat">Your rank</div><div class="total" id="prRank" style="font-size:28px">Rookie</div><div class="sub" id="prLvl"></div>
-      <div class="bar" style="height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div id="prFill" style="height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--gold))"></div></div></section>
+      <div class="bar" style="height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div id="prFill" style="height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--gold))"></div></div><div class="sub" id="prRankNext" style="margin-top:10px"></div><div class="bar" style="height:10px;background:var(--line);border-radius:6px;margin-top:6px;overflow:hidden"><div id="prRankFill" style="height:100%;width:0"></div></div></section>
     <section class="card ins"><h2>Scores</h2><div id="prList"></div></section>
     <div class="sub">Scores are saved on this device. Play money only.</div>
   </div>
@@ -2141,11 +2192,12 @@ var stSel=null,stDrawT=0;
 
 // ===== v18: Profile + Scores (read-only view of existing stats; nothing is written to the save) =====
 (()=>{
- const RK=[[0,'Rookie'],[12000,'Trader'],[25000,'Market Maker'],[60000,'Whale'],[150000,'Crypto Legend']];
- window.prUI=()=>{const nw=S.cash+S.wallet+invested(),xp=Math.floor(S.xp||0),lv=1+Math.floor(Math.sqrt(xp/40)),a=40*(lv-1)*(lv-1),b=40*lv*lv,st=S.st||{};
+ const RK=[[0,'Rookie'],[8000,'Trader'],[16000,'Dealer'],[32000,'Market Maker'],[60000,'Shark'],[110000,'Whale'],[200000,'Titan'],[375000,'Crypto Legend'],[700000,'Market Sage'],[1300000,'Crypto Mythic']];
+ window.prUI=()=>{const nw=S.cash+S.wallet+invested(),xp=Math.floor(S.xp||0),lv=(()=>{let l=1;while(40*l*l+2*l*l*l<=xp)l++;return l})(),a=40*(lv-1)*(lv-1)+2*(lv-1)*(lv-1)*(lv-1),b=40*lv*lv+2*lv*lv*lv,st=S.st||{};
   let ri=0;RK.forEach((r,i)=>{if(nw>=r[0])ri=i});const nx=RK[ri+1];
   $('prRank').textContent=RK[ri][1];$('prLvl').textContent='Level '+lv+' · '+xp+' XP'+(nx?' · next rank at '+fmt(nx[0]):' · top rank!');
   $('prFill').style.width=Math.max(4,Math.min(100,(xp-a)/(b-a)*100))+'%';
+  const rf=$('prRankFill'),rnx=$('prRankNext');if(rf)rf.style.width=nx?Math.max(2,Math.min(100,(nw-RK[ri][0])/(nx[0]-RK[ri][0])*100))+'%':'100%';if(rnx)rnx.textContent=nx?('Rank progress: '+fmt(nw)+' of '+fmt(nx[0])+' to '+nx[1]):'Top rank reached.';
   const rows=[['Net worth',fmt(nw)],['Best Play now cash-out',fmt(S.best||0)],['Best Arcade cash-out',fmt(S.arcBest||0)],['Farthest Arcade run',Math.floor(st.arcDist||0)+' m'],['Arcade runs',st.arcRuns||0],['Missions claimed',Object.keys(S.ms||{}).length],['Boosters bought',st.upBought||0],['NFT raids',st.raids||0],['Pets owned',(window.petStats?petStats().n:0)],['Collection power','+'+((window.petStats?petStats().cp:0)*100).toFixed(1)+'%'],['Deepest raid floor',st.raidBest||0],['Best Reaction Pump',S.rpBest||0],['Best Higher or Lower streak',st.hlBest||0]];
   $('prList').innerHTML=rows.map(r=>'<div class="prrow"><span>'+r[0]+'</span><b>'+r[1]+'</b></div>').join('')};
  $('prBack').onclick=()=>show('menu');
@@ -2571,8 +2623,8 @@ var stSel=null,stDrawT=0;
  $('dyBtn').onclick=function(){var s=dState();if(!s.can)return;S.daily={last:s.t,streak:s.next,total:((S.daily&&S.daily.total)||0)+s.rw};S.cash+=s.rw;save();render();dUI();$('mToast').textContent='Daily reward claimed: '+fmt(s.rw)+'. Streak: '+s.next+' day'+(s.next>1?'s':'')+'.';crCelebrate('Daily reward','+'+fmt(s.rw)+' · day '+(((s.next-1)%7)+1)+' of 7','reward')};
  setInterval(function(){if(!$('menuView').hidden)dUI()},1000);dUI();
  /* ---------- level-up + rank watch, cash-out cheers ---------- */
- var RK=[[0,'Rookie'],[12000,'Trader'],[25000,'Market Maker'],[60000,'Whale'],[150000,'Crypto Legend']],lv0=null,rk0=null;
- function lvl(){return 1+Math.floor(Math.sqrt(Math.floor(S.xp||0)/40))}
+ var RK=[[0,'Rookie'],[8000,'Trader'],[16000,'Dealer'],[32000,'Market Maker'],[60000,'Shark'],[110000,'Whale'],[200000,'Titan'],[375000,'Crypto Legend'],[700000,'Market Sage'],[1300000,'Crypto Mythic']],lv0=null,rk0=null;
+ function lvl(){var x=Math.floor(S.xp||0),l=1;while(40*l*l+2*l*l*l<=x)l++;return l}
  function rk(){var nw=S.cash+S.wallet+invested(),i=0;RK.forEach(function(r,k){if(nw>=r[0])i=k});return i}
  setInterval(function(){var l=lvl(),r=rk();if(lv0===null){lv0=l;rk0=r;return}
   if(r>rk0){banner&&crCelebrate('New rank: '+RK[r][1],'Your net worth keeps growing','rank')}else if(l>lv0){crCelebrate('Level '+l,'Keep playing to unlock more','level')}lv0=l;rk0=r},1000);
@@ -2785,7 +2837,7 @@ window.crSave={adopt:adopt,okSave:okSave,push:function(){clast='';return cloudPu
 /* v42: named save slots + auto backups (account + device), save status chip, chart draw-in, price alerts. New features only. */
 (function(){try{
  var KS='cr-slots',SLOTS=['slot1','slot2','slot3','slot4','slot5'],AUTOS=['auto1','auto2'],ALL=SLOTS.concat(AUTOS);
- var nw=function(){return Math.round(S.cash+S.wallet+invested())},lv=function(){return 1+Math.floor(Math.sqrt(Math.floor(S.xp||0)/40))};
+ var nw=function(){return Math.round(S.cash+S.wallet+invested())},lv=function(){var x=Math.floor(S.xp||0),l=1;while(40*l*l+2*l*l*l<=x)l++;return l};
  var when=function(t){return t?new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}):''};
  function loc(){try{return JSON.parse(localStorage.getItem(KS)||'{}')||{}}catch(e){return{}}}
  function locSet(o){try{localStorage.setItem(KS,JSON.stringify(o));return true}catch(e){return false}}
@@ -3216,7 +3268,7 @@ canvas#cv,canvas#rcv,canvas#acv,canvas#bcv,canvas#stCv{border-radius:0!important
  document.querySelectorAll('#instView .go[data-go="trophy"]').forEach(b=>b.onclick=()=>show('trophy'));
  const N=x=>{x=+x;return isFinite(x)?x:0};
  const st=()=>S.st||{},nwv=()=>N(S.cash)+N(S.wallet)+N(invested());
- const lvl=()=>1+Math.floor(Math.sqrt(Math.floor(N(S.xp))/40));
+ const lvl=()=>{const x=Math.floor(N(S.xp));let l=1;while(40*l*l+2*l*l*l<=x)l++;return l};
  const coll=()=>{let p=0;try{p=window.petStats?petStats().n:0}catch(e){}return N(p)+((S.nft&&S.nft.own)||[]).length};
  const T=[
   ['🪙','Trader','Buy or sell coins',()=>N(st().buys)+N(st().sells),[5,25,100]],

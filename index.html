@@ -1,9 +1,9 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Crypto Rally B</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600;700&family=Chakra+Petch:wght@600;700&display=swap">
 <style>
@@ -2488,7 +2488,7 @@ var stSel=null,stDrawT=0;
  /* ---------- confetti + banner ---------- */
  var cf=document.createElement('canvas');cf.id='cf';cf.style.display='none';document.body.appendChild(cf);
  var CP=[],cfRun=0;
- function confetti(n,cx,cy){if(RM)return;var W=innerWidth,Hh=innerHeight,d=Math.min(devicePixelRatio||1,2);cf.width=W*d;cf.height=Hh*d;cf.style.display='block';
+ function confetti(n,cx,cy){if(RM)return;if(CP.length>=240)return;n=Math.min(n,240-CP.length);var W=innerWidth,Hh=innerHeight,d=Math.min(devicePixelRatio||1,2);cf.width=W*d;cf.height=Hh*d;cf.style.display='block';
   var cols=['#ffe600','#19f0ff','#ff2bd6','#2dff9a','#ffffff'];
   for(var i=0;i<n;i++){var a=-Math.PI/2+(Math.random()-.5)*1.8,v=260+Math.random()*420;CP.push({x:cx==null?W/2:cx,y:cy==null?Hh*.3:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,r:Math.random()*6,vr:(Math.random()-.5)*14,w:5+Math.random()*6,h:3+Math.random()*4,c:cols[i%5],l:0,m:1.6+Math.random()*.9})}
   if(!cfRun){cfRun=1;var last=performance.now();(function f(now){var dt=Math.min(.05,(now-last)/1000);last=now;var g=cf.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,Hh);
@@ -8628,4 +8628,49 @@ html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
     window.cr111 = { version: "v112", enovaContract: ADDR };
   } catch (e) { try { console.error("v111", e); } catch (_) {} }
 })();
+</script>
+
+<style>/* zoom+hscroll fix 2026-12-26 (Matthew, live on iPhone): the page still
+   pinched/double-tapped zoom and could be dragged sideways even after the
+   v89/2026-12-01 overflow locks. Those locks stop sideways SCROLLING of
+   content, but nothing stopped the browser zooming the whole page (both
+   viewport metas allowed scaling, no gesturestart guard, no touch-action
+   on the root), and a zoomed page can always be panned sideways. The
+   viewport metas now carry maximum-scale=1 + user-scalable=no, and the
+   rules below pin the root gesture model: vertical pan only on html/body
+   (touch-action:pan-y — horizontal drags still reach the page's own
+   handlers, e.g. the chart scrubber, which already sets pan-y itself),
+   and manipulation (no double-tap zoom) on interactive elements.
+   Elements that need their own gesture model keep it: the tap bolt and
+   the arcade canvas already set touch-action:none/manipulation, and the
+   intersection rule keeps the stricter of the two. Vertical scrolling
+   is untouched. */
+html,body{touch-action:pan-y}
+button,input,select,textarea,a{touch-action:manipulation}
+</style>
+<script>/* zoom + celebration fixes 2026-12-26 (Matthew):
+   1) iOS Safari fires gesturestart/gesturechange for pinch zoom and does
+      not honour touch-action for it — block the page zoom at the gesture
+      level as a backstop to the viewport meta. Page-internal pinch
+      handlers do not exist in this game, so nothing legitimate is lost.
+   2) Confetti overload: with a big core multiplier, rank/level-ups and
+      core overloads fire crCelebrate many times a minute; each call
+      stacked 70 more particles on the shared confetti canvas and
+      restarted the banner/flash, which tanked graphics performance.
+      Celebrations are now throttled to at most 1 per 5 s, outermost
+      wrapper (same wrap pattern as the v81 flash): calls inside the
+      window are dropped, and because the rank watcher (1 s) and the tap
+      tick (250 ms) re-fire with the CURRENT rank/level text, a burst of
+      rank-ups coalesces into the next allowed celebration showing the
+      latest value. The rank/level counters themselves are computed and
+      displayed by their own code paths and stay instant and exact —
+      only the celebration effect is gated. confetti() also has a hard
+      240-particle cap so its direct callers (arcade cash-outs, mission
+      claims) can never stack particles without bound either. */
+(function(){try{
+ document.addEventListener('gesturestart',function(e){e.preventDefault()});
+ document.addEventListener('gesturechange',function(e){e.preventDefault()});
+ var lastCel=0,prevCel=window.crCelebrate;
+ if(typeof prevCel==='function'){window.crCelebrate=function(){var now=Date.now();if(now-lastCel<5000)return;lastCel=now;return prevCel.apply(this,arguments)}}
+}catch(e){}})();
 </script>
